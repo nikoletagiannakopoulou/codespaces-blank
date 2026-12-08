@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f3ee">
+    <title>Memory Match</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #202b3c;
+        --muted: #788294;
+        --accent: #6d68d9;
+        --accent-dark: #514bb8;
+        --surface: #fff;
+        --background: #f5f3ee;
+        --shadow: 0 12px 36px rgb(34 43 60 / 8%);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        margin: 0;
+        padding: 48px 20px;
+        background:
+          radial-gradient(ellipse at 10% 12%, rgb(222 220 255 / 54%), transparent 34%),
+          radial-gradient(ellipse at 92% 84%, rgb(255 224 207 / 52%), transparent 32%),
+          var(--background);
+        color: var(--ink);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      button {
+        font: inherit;
+      }
+
+      .game {
+        width: min(100%, 520px);
+        margin: 0 auto;
+      }
+
+      .eyebrow {
+        margin: 0 0 8px;
+        color: var(--accent);
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.17em;
+        text-align: center;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(2.15rem, 8vw, 3rem);
+        font-weight: 800;
+        letter-spacing: -0.065em;
+        line-height: 1.05;
+        text-align: center;
+      }
+
+      .intro {
+        margin: 12px 0 28px;
+        color: var(--muted);
+        font-size: 0.98rem;
+        text-align: center;
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+
+      .stat {
+        padding: 13px 10px 12px;
+        border: 1px solid rgb(32 43 60 / 5%);
+        border-radius: 16px;
+        background: rgb(255 255 255 / 78%);
+        box-shadow: 0 4px 14px rgb(34 43 60 / 4%);
+        text-align: center;
+      }
+
+      .stat-label {
+        display: block;
+        margin-bottom: 3px;
+        color: var(--muted);
+        font-size: 0.67rem;
+        font-weight: 750;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .stat-value {
+        font-size: 1.2rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 800;
+      }
+
+      .board {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: clamp(9px, 2.6vw, 14px);
+        padding: clamp(12px, 3.8vw, 20px);
+        border: 1px solid rgb(32 43 60 / 5%);
+        border-radius: 24px;
+        background: rgb(255 255 255 / 70%);
+        box-shadow: var(--shadow);
+        perspective: 900px;
+      }
+
+      .card {
+        position: relative;
+        aspect-ratio: 1;
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 16px;
+        background: transparent;
+        cursor: pointer;
+        perspective: 700px;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .card:focus-visible {
+        outline: 3px solid #f3a978;
+        outline-offset: 3px;
+      }
+
+      .card-inner {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        border-radius: inherit;
+        transform-style: preserve-3d;
+        transition: transform 420ms cubic-bezier(.2, .75, .25, 1);
+      }
+
+      .card.is-revealed .card-inner,
+      .card.is-matched .card-inner {
+        transform: rotateY(180deg);
+      }
+
+      .card-face {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        border-radius: inherit;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+      }
+
+      .card-back {
+        border: 1px solid rgb(109 104 217 / 13%);
+        background: linear-gradient(145deg, #fff 4%, #eeedff 100%);
+        color: #b7b4ee;
+        font-size: clamp(1.05rem, 5vw, 1.55rem);
+        transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+      }
+
+      .card:not(:disabled):hover .card-back {
+        border-color: rgb(109 104 217 / 45%);
+        box-shadow: 0 6px 16px rgb(109 104 217 / 13%);
+        transform: translateY(-2px);
+      }
+
+      .card-front {
+        border: 1px solid rgb(32 43 60 / 5%);
+        background: #fff;
+        font-size: clamp(1.65rem, 9vw, 2.6rem);
+        transform: rotateY(180deg);
+      }
+
+      .card.is-matched .card-front {
+        border-color: #b8e4d4;
+        background: #effaf5;
+        animation: match-pop 360ms ease;
+      }
+
+      .card:disabled {
+        cursor: default;
+      }
+
+      .status {
+        min-height: 27px;
+        margin: 16px 0;
+        color: #606b7c;
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-align: center;
+      }
+
+      .status.is-won {
+        color: #27805e;
+        font-weight: 750;
+      }
+
+      .new-game {
+        display: block;
+        min-height: 48px;
+        margin: 0 auto;
+        padding: 0 24px;
+        border: 0;
+        border-radius: 14px;
+        background: var(--accent);
+        box-shadow: 0 7px 16px rgb(109 104 217 / 24%);
+        color: #fff;
+        cursor: pointer;
+        font-size: 0.94rem;
+        font-weight: 750;
+        transition: background 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+      }
+
+      .new-game:hover {
+        transform: translateY(-1px);
+        background: var(--accent-dark);
+        box-shadow: 0 9px 18px rgb(109 104 217 / 30%);
+      }
+
+      .new-game:active {
+        transform: translateY(0);
+      }
+
+      .new-game:focus-visible {
+        outline: 3px solid #f3a978;
+        outline-offset: 3px;
+      }
+
+      @keyframes match-pop {
+        50% { transform: rotateY(180deg) scale(1.07); }
+      }
+
+      @media (max-width: 420px) {
+        body {
+          padding: 32px 14px;
+        }
+
+        .board {
+          border-radius: 20px;
+        }
+
+        .card {
+          border-radius: 13px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="game">
+      <header>
+        <p class="eyebrow">A little brain break</p>
+        <h1>Memory Match</h1>
+        <p class="intro">Find all 8 matching pairs. How quickly can you do it?</p>
+      </header>
+
+      <section class="stats" aria-label="Game statistics">
+        <div class="stat">
+          <span class="stat-label">Moves</span>
+          <span class="stat-value" id="moves">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Time</span>
+          <span class="stat-value" id="timer" role="timer" aria-label="Elapsed time">00:00</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Pairs</span>
+          <span class="stat-value" id="pairs">0 / 8</span>
+        </div>
+      </section>
+
+      <section class="board" id="board" aria-label="Memory cards"></section>
+      <p class="status" id="status" aria-live="polite">Pick any card to get started.</p>
+      <button class="new-game" id="new-game" type="button">New Game</button>
+    </main>
+
+    <script>
+      const symbols = ["🍋", "🐳", "🌈", "🍓", "🪴", "🦋", "🍄", "🌙"];
+      const board = document.querySelector("#board");
+      const movesDisplay = document.querySelector("#moves");
+      const timerDisplay = document.querySelector("#timer");
+      const pairsDisplay = document.querySelector("#pairs");
+      const statusDisplay = document.querySelector("#status");
+      const newGameButton = document.querySelector("#new-game");
+
+      let cards = [];
+      let flipped = [];
+      let matched = new Set();
+      let moves = 0;
+      let elapsedSeconds = 0;
+      let timerInterval = null;
+      let mismatchTimeout = null;
+      let locked = false;
+      let gameOver = false;
+
+      function formatTime(seconds) {
+        const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
+        const remainder = (seconds % 60).toString().padStart(2, "0");
+        return `${minutes}:${remainder}`;
+      }
+
+      function startTimer() {
+        if (timerInterval !== null) return;
+        timerInterval = window.setInterval(() => {
+          elapsedSeconds += 1;
+          timerDisplay.textContent = formatTime(elapsedSeconds);
+        }, 1000);
+      }
+
+      function renderBoard() {
+        board.replaceChildren();
+
+        cards.forEach((symbol, index) => {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "card";
+          card.dataset.index = index;
+          card.setAttribute("aria-label", `Card ${index + 1}, face down`);
+          card.innerHTML = `
+            <span class="card-inner" aria-hidden="true">
+              <span class="card-face card-back">✦</span>
+              <span class="card-face card-front">${symbol}</span>
+            </span>
+          `;
+          card.addEventListener("click", () => revealCard(index));
+          board.append(card);
+        });
+      }
+
+      function updateCard(index, state) {
+        const card = board.children[index];
+        const isMatched = state === "matched";
+        const isRevealed = state === "revealed";
+        card.classList.toggle("is-matched", isMatched);
+        card.classList.toggle("is-revealed", isRevealed);
+        card.disabled = isMatched || isRevealed || locked || gameOver;
+        card.setAttribute(
+          "aria-label",
+          isMatched
+            ? `Card ${index + 1}, matched ${cards[index]}`
+            : isRevealed
+              ? `Card ${index + 1}, ${cards[index]}`
+              : `Card ${index + 1}, face down`
+        );
+      }
+
+      function updateBoardControls() {
+        [...board.children].forEach((card, index) => {
+          const isMatched = matched.has(index);
+          const isRevealed = flipped.includes(index);
+          card.disabled = isMatched || isRevealed || locked || gameOver;
+        });
+      }
+
+      function finishGame() {
+        gameOver = true;
+        window.clearInterval(timerInterval);
+        timerInterval = null;
+        statusDisplay.textContent =
+          `You found every pair in ${moves} moves and ${formatTime(elapsedSeconds)}. Nice work!`;
+        statusDisplay.classList.add("is-won");
+        updateBoardControls();
+      }
+
+      function revealCard(index) {
+        if (locked || gameOver || matched.has(index) || flipped.includes(index)) return;
+
+        startTimer();
+        flipped.push(index);
+        updateCard(index, "revealed");
+
+        if (flipped.length < 2) {
+          statusDisplay.textContent = "Find the card that matches.";
+          return;
+        }
+
+        moves += 1;
+        movesDisplay.textContent = moves;
+        const [first, second] = flipped;
+
+        if (cards[first] === cards[second]) {
+          matched.add(first);
+          matched.add(second);
+          updateCard(first, "matched");
+          updateCard(second, "matched");
+          flipped = [];
+          pairsDisplay.textContent = `${matched.size / 2} / 8`;
+
+          if (matched.size === cards.length) {
+            finishGame();
+          } else {
+            statusDisplay.textContent = "It's a match! Keep going.";
+          }
+          return;
+        }
+
+        locked = true;
+        updateBoardControls();
+        statusDisplay.textContent = "Not a match — take another look.";
+        mismatchTimeout = window.setTimeout(() => {
+          flipped.forEach((cardIndex) => updateCard(cardIndex, "hidden"));
+          flipped = [];
+          locked = false;
+          mismatchTimeout = null;
+          updateBoardControls();
+          statusDisplay.textContent = "Try another pair.";
+        }, 900);
+      }
+
+      function newGame() {
+        if (timerInterval !== null) window.clearInterval(timerInterval);
+        if (mismatchTimeout !== null) window.clearTimeout(mismatchTimeout);
+        timerInterval = null;
+        mismatchTimeout = null;
+        cards = [...symbols, ...symbols];
+        for (let index = cards.length - 1; index > 0; index -= 1) {
+          const swapIndex = Math.floor(Math.random() * (index + 1));
+          [cards[index], cards[swapIndex]] = [cards[swapIndex], cards[index]];
+        }
+        flipped = [];
+        matched = new Set();
+        moves = 0;
+        elapsedSeconds = 0;
+        locked = false;
+        gameOver = false;
+        movesDisplay.textContent = "0";
+        timerDisplay.textContent = "00:00";
+        pairsDisplay.textContent = "0 / 8";
+        statusDisplay.textContent = "Pick any card to get started.";
+        statusDisplay.classList.remove("is-won");
+        renderBoard();
+      }
+
+      newGameButton.addEventListener("click", newGame);
+      newGame();
+    </script>
+  </body>
+</html>
